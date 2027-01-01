@@ -7,11 +7,12 @@ Original file is located at
     https://colab.research.google.com/drive/1a9l8NHfBbxb6A__EFIbskrTQCShb2qMf
 """
 
+
 import csv
 import os
 from datetime import datetime, timezone
 from huggingface_hub import HfApi
-import matplotlib.pyplot as plt
+import plotly.graph_objects as go
 
 REPO_ID = "HabibaAbderrahim/Tunisian-Proverbs-with-Image-Associations-A-Cultural-and-Linguistic-Dataset"
 api = HfApi(token=os.environ["HF_TOKEN"])
@@ -28,7 +29,7 @@ if os.path.exists("downloads_log.csv"):
             if row:
                 rows[row[0]] = (int(row[1]), int(row[2]))
 
-# Save today's entry (overwrites if run twice on the same day)
+# Save today's entry (rolling_30d, all_time)
 rows[today] = (info.downloads or 0, info.downloads_all_time or 0)
 
 with open("downloads_log.csv", "w", newline="") as f:
@@ -36,21 +37,89 @@ with open("downloads_log.csv", "w", newline="") as f:
     for d in sorted(rows.keys()):
         writer.writerow([d, rows[d][0], rows[d][1]])
 
-# Plot the growth curve
 dates = sorted(rows.keys())
+rolling_30d = [rows[d][0] for d in dates]
 all_time = [rows[d][1] for d in dates]
 
-plt.figure(figsize=(8, 4))
-plt.plot(dates, all_time, marker="o", linewidth=2.5, color="#ff9d00")
-plt.title("Dataset Download Growth Over Time", fontsize=13, fontweight="bold")
-plt.xlabel("Date (UTC)")
-plt.ylabel("Total Downloads")
-plt.grid(True, linestyle="--", alpha=0.4)
-plt.xticks(rotation=45)
-plt.tight_layout()
-plt.savefig("download_growth.png", dpi=150)
+# Build sleek Plotly light-mode figure
+fig = go.Figure()
 
-# Upload updated chart to Hugging Face dataset
+# Line 1: Total All-Time Downloads (Soft Indigo-Blue with light translucent fill)
+fig.add_trace(
+    go.Scatter(
+        x=dates,
+        y=all_time,
+        name="Total Downloads (All-Time)",
+        mode="lines+markers+text",
+        text=[""] * (len(all_time) - 1) + [f"<b>{all_time[-1]:,}</b>"],
+        textposition="top center",
+        textfont=dict(color="#3B82F6", size=13),
+        line=dict(color="#3B82F6", width=3, shape="spline", smoothing=0.6),
+        marker=dict(size=8, color="#FFFFFF", line=dict(color="#3B82F6", width=2.5)),
+        fill="tozeroy",
+        fillcolor="rgba(59, 130, 246, 0.08)",
+    )
+)
+
+# Line 2: Last 30 Days Rolling Downloads (Soft Mint/Teal dashed line)
+fig.add_trace(
+    go.Scatter(
+        x=dates,
+        y=rolling_30d,
+        name="Last 30 Days (Rolling)",
+        mode="lines+markers",
+        line=dict(color="#14B8A6", width=2.5, dash="dot", shape="spline", smoothing=0.6),
+        marker=dict(size=7, color="#FFFFFF", line=dict(color="#14B8A6", width=2)),
+    )
+)
+
+y_max = max(max(all_time), max(rolling_30d), 10)
+
+fig.update_layout(
+    template="plotly_white",
+    width=900,
+    height=440,
+    paper_bgcolor="#FFFFFF",
+    plot_bgcolor="#F8FAFC",
+    font=dict(family="Inter, Arial, sans-serif", color="#334155", size=12),
+    title=dict(
+        text=(
+            "<b>Dataset Download Growth</b><br>"
+            f"<span style='font-size:12px;color:#64748B;'>Updated {today} UTC  •  Tunisian Proverbs Multimodal Dataset</span>"
+        ),
+        x=0.04,
+        y=0.93,
+        font=dict(size=18, color="#0F172A"),
+    ),
+    legend=dict(
+        orientation="h",
+        yanchor="bottom",
+        y=1.02,
+        xanchor="right",
+        x=0.98,
+        bgcolor="rgba(255,255,255,0.8)",
+        font=dict(size=12, color="#475569"),
+    ),
+    xaxis=dict(
+        showgrid=False,
+        linecolor="#CBD5E1",
+        tickfont=dict(color="#64748B", size=11),
+    ),
+    yaxis=dict(
+        showgrid=True,
+        gridcolor="#E2E8F0",
+        gridwidth=1,
+        zeroline=False,
+        range=[0, y_max * 1.2],
+        tickformat=",",
+        tickfont=dict(color="#64748B", size=11),
+    ),
+    margin=dict(l=55, r=35, t=95, b=50),
+)
+
+fig.write_image("download_growth.png", scale=2)
+
+# Upload updated chart to your Hugging Face dataset
 api.upload_file(
     path_or_fileobj="download_growth.png",
     path_in_repo="download_growth.png",
