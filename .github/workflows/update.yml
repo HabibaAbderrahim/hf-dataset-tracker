@@ -13,7 +13,7 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: "3.11"
-      - run: pip install huggingface_hub matplotlib
+      - run: pip install huggingface_hub plotly kaleido
       - env:
           HF_TOKEN: ${{ secrets.HF_TOKEN }}
         run: python update_stats.py
