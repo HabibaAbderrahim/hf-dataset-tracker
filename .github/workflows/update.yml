@@ -1,36 +1,25 @@
-name: Update HF Download Chart
-
+name: Daily Stats
 on:
   schedule:
     - cron: "0 12 * * *"
   workflow_dispatch:
-
 permissions:
   contents: write
-
 jobs:
-  update-chart:
+  build:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-
-      - name: Set up Python
-        uses: actions/setup-python@v5
+      - uses: actions/setup-python@v5
         with:
           python-version: "3.11"
-
-      - name: Install libraries
-        run: pip install huggingface_hub matplotlib
-
-      - name: Generate and upload chart
-        env:
+      - run: pip install huggingface_hub matplotlib
+      - env:
           HF_TOKEN: ${{ secrets.HF_TOKEN }}
         run: python update_stats.py
-
-      - name: Save updated CSV history to GitHub
-        run: |
-          git config user.name "github-actions[bot]"
-          git config user.email "github-actions[bot]@github.com"
+      - run: |
+          git config user.name "bot"
+          git config user.email "bot@github.com"
           git add downloads_log.csv
-          git commit -m "Log daily download stats" || exit 0
+          git commit -m "Update log" || exit 0
           git push
